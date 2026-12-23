@@ -2,81 +2,62 @@
 import streamlit as st
 import cv2
 import numpy as np
+import pandas as pd
 
 from pathlib import Path
-from PIL import Image
 from datetime import date, datetime
+from PIL import Image
 
 from modules.detector import ObjectDetector
 from modules.weather_classifier import WeatherClassifier
 from modules.database import save_result, get_history
 
 
-# ==================================================
-# 1. PAGE CONFIGURATION
-# ==================================================
+# --------------------------------------------------
+# PAGE CONFIGURATION
+# --------------------------------------------------
 
 st.set_page_config(
-    page_title="Edge AI Camera - Person, Pet and Weather Detection",
+    page_title="Edge AI Camera",
     page_icon="📷",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    layout="wide"
 )
 
 BASE_DIR = Path(__file__).resolve().parent
 DATASET_DIR = BASE_DIR / "datasets"
 
-IMAGE_EXTENSIONS = {
-    ".jpg", ".jpeg", ".png", ".bmp", ".webp"
-}
-
-VIDEO_EXTENSIONS = {
-    ".mp4", ".avi", ".mov", ".mkv"
-}
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv"}
 
 
-# ==================================================
-# 2. THEME INITIALIZATION
-# ==================================================
+# --------------------------------------------------
+# THEME SETTINGS
+# --------------------------------------------------
 
 if "app_theme" not in st.session_state:
     st.session_state.app_theme = "Light"
 
+# --------------------------------------------------
+# SIDEBAR
+# --------------------------------------------------
 
-# ==================================================
-# 3. SIDEBAR
-# ==================================================
-
-st.sidebar.markdown(
-    """
-    <h1 style="text-align:center;">🚀 Smart Vision</h1>
-    <p style="text-align:center;">
-        Intelligent Visual Monitoring
-    </p>
-    """,
-    unsafe_allow_html=True
-)
-
-st.sidebar.divider()
+st.sidebar.title("📷 Edge AI Camera")
+st.sidebar.caption("Person, Pet and Weather Detection")
 
 theme = st.sidebar.radio(
     "🎨 Choose Appearance",
-    ["☀️ Light Mode", "🌙 Dark Mode"],
-    index=(
-        0 if st.session_state.app_theme == "Light"
-        else 1
-    )
+    ["Light Mode", "Dark Mode"],
+    index=0 if st.session_state.app_theme == "Light" else 1
 )
 
 st.session_state.app_theme = (
-    "Light" if theme == "☀️ Light Mode"
-    else "Dark"
+    "Light" if theme == "Light Mode" else "Dark"
 )
 
 st.sidebar.divider()
 
 page = st.sidebar.radio(
-    "NAVIGATION",
+    "Navigation",
     [
         "Dashboard",
         "Image Detection",
@@ -88,499 +69,386 @@ page = st.sidebar.radio(
 )
 
 st.sidebar.divider()
-
 st.sidebar.markdown("### 💡 Smart Vision")
 st.sidebar.caption("Intelligent Image Analysis")
 st.sidebar.caption("Visual Monitoring System")
 st.sidebar.success("Application is running")
 
 
-# ==================================================
-# 4. LIGHT AND DARK THEME
-# ==================================================
+# --------------------------------------------------
+# THEME CSS
+# --------------------------------------------------
 
 if st.session_state.app_theme == "Dark":
-
     background = "#111827"
     surface = "#1f2937"
     text_color = "#f9fafb"
     muted_color = "#cbd5e1"
     border_color = "#374151"
-
+    card_color = "#263449"
 else:
-
     background = "linear-gradient(135deg,#eef2ff,#fdf2f8,#ecfeff)"
     surface = "#ffffff"
     text_color = "#1e293b"
     muted_color = "#64748b"
     border_color = "#e2e8f0"
-
-
-st.markdown(f"""
-<style>
-
-.stApp {{
-    background: {background};
-    color: {text_color};
-}}
-
-[data-testid="stSidebar"] {{
-    background: linear-gradient(
-        180deg,#312e81,#6d28d9,#9333ea
-    );
-}}
-
-[data-testid="stSidebar"] * {{
-    color: white !important;
-}}
-
-h1, h2, h3, h4, p, label {{
-    color: {text_color};
-}}
-
-.main-heading {{
-    font-size: 32px;
-    font-weight: 850;
-    text-align: center;
-    color: #8b5cf6;
-    padding: 12px 5px;
-    line-height: 1.4;
-}}
-
-.sub-heading {{
-    text-align: center;
-    color: {muted_color};
-    font-size: 18px;
-    margin-bottom: 25px;
-}}
-
-.welcome-card {{
-    background: linear-gradient(
-        120deg,#4338ca,#7c3aed,#db2777
-    );
-    padding: 30px;
-    border-radius: 20px;
-    color: white;
-    margin-bottom: 25px;
-    box-shadow: 0 6px 20px rgba(79,70,229,0.2);
-}}
-
-.welcome-card h1,
-.welcome-card h2,
-.welcome-card p {{
-    color: white !important;
-}}
-
-.metric-card {{
-    padding: 22px;
-    border-radius: 17px;
-    text-align: center;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.12);
-}}
-
-.feature-card {{
-    background: {surface};
-    padding: 22px;
-    border-radius: 16px;
-    margin-bottom: 15px;
-    border: 1px solid {border_color};
-    border-left: 5px solid #8b5cf6;
-    min-height: 130px;
-}}
-
-.feature-card h3 {{
-    color: #a78bfa !important;
-}}
-
-.feature-card p {{
-    color: {muted_color} !important;
-}}
-
-[data-testid="stMetric"] {{
-    background: {surface};
-    padding: 15px;
-    border-radius: 15px;
-    border: 1px solid {border_color};
-}}
-
-.stButton > button {{
-    background: linear-gradient(90deg,#4f46e5,#9333ea);
-    color: white;
-    border: none;
-    border-radius: 10px;
-    font-weight: bold;
-    padding: 10px 20px;
-}}
-
-.stButton > button:hover {{
-    background: linear-gradient(90deg,#7c3aed,#db2777);
-    color: white;
-}}
-
-.section-heading {{
-    color: #a78bfa;
-    font-size: 25px;
-    font-weight: 750;
-    margin-top: 15px;
-    margin-bottom: 15px;
-}}
-
-</style>
-""", unsafe_allow_html=True)
-
-
-# ==================================================
-# 5. FULL PROJECT HEADING
-# ==================================================
+    card_color = "#ffffff"
 
 st.markdown(
-    """
-    <div class="main-heading">
-        📷 EDGE AI CAMERA FOR REAL-TIME PERSON AND PET DETECTION
-    </div>
-    """,
-    unsafe_allow_html=True
-)
+    f"""
+    <style>
+    .stApp {{
+        background: {background};
+        color: {text_color};
+    }}
 
-st.markdown(
-    """
-    <div class="sub-heading">
-        Using Raspberry Pi with Weather Detection
-    </div>
+    h1, h2, h3, h4, p, label {{
+        color: {text_color};
+    }}
+
+    [data-testid="stSidebar"] {{
+        background-color: {surface};
+    }}
+
+    [data-testid="stMetric"] {{
+        background-color: {surface};
+        padding: 18px;
+        border-radius: 14px;
+        border: 1px solid {border_color};
+    }}
+
+    .feature-card {{
+        background-color: {card_color};
+        border: 1px solid {border_color};
+        border-radius: 15px;
+        padding: 20px;
+        min-height: 135px;
+        margin-bottom: 12px;
+    }}
+
+    .feature-card h3 {{
+        color: {text_color};
+        font-size: 19px;
+    }}
+
+    .feature-card p {{
+        color: {muted_color};
+        font-size: 14px;
+    }}
+
+    .welcome-card {{
+        background: linear-gradient(120deg,#4f46e5,#9333ea,#db2777);
+        padding: 30px;
+        border-radius: 18px;
+        margin-bottom: 22px;
+    }}
+
+    .welcome-card h1 {{
+        color: white !important;
+        font-size: 29px;
+    }}
+
+    .welcome-card p {{
+        color: white !important;
+        font-size: 16px;
+    }}
+
+    .section-title {{
+        font-size: 23px;
+        font-weight: 700;
+        margin-top: 22px;
+        margin-bottom: 15px;
+        color: {text_color};
+    }}
+    </style>
     """,
     unsafe_allow_html=True
 )
 
 
-# ==================================================
-# 6. LOAD AI MODELS
-# ==================================================
+# --------------------------------------------------
+# LOAD AI MODELS
+# --------------------------------------------------
 
 @st.cache_resource
 def load_models():
-    return ObjectDetector(), WeatherClassifier()
+    detector = ObjectDetector()
+    weather = WeatherClassifier()
+    return detector, weather
 
 
 try:
-
     detector, weather = load_models()
-
+    models_loaded = True
 except Exception as e:
+    detector = None
+    weather = None
+    models_loaded = False
+    st.error(f"Model loading error: {e}")
 
-    st.error(f"Model loading failed: {e}")
-    st.info("Please check your model files.")
-    st.stop()
 
-
-# ==================================================
-# 7. HELPER FUNCTIONS
-# ==================================================
+# --------------------------------------------------
+# DATASET HELPERS
+# --------------------------------------------------
 
 def get_media_files():
+    images = []
+    videos = []
 
-    files = []
+    if not DATASET_DIR.exists():
+        return images, videos
 
-    if DATASET_DIR.exists():
+    for path in DATASET_DIR.rglob("*"):
+        if not path.is_file():
+            continue
 
-        for path in DATASET_DIR.rglob("*"):
+        if any(
+            part.lower() in {"__pycache__", ".git", "venv"}
+            for part in path.parts
+        ):
+            continue
 
-            if (
-                path.is_file()
-                and path.suffix.lower() in (
-                    IMAGE_EXTENSIONS | VIDEO_EXTENSIONS
-                )
-            ):
+        if path.suffix.lower() in IMAGE_EXTENSIONS:
+            images.append(path)
 
-                files.append(path)
+        elif path.suffix.lower() in VIDEO_EXTENSIONS:
+            videos.append(path)
 
-    return sorted(files)
+    return images, videos
 
 
 def get_category(path):
+    path_text = str(path).lower()
 
-    parts = [p.lower() for p in path.parts]
-
-    if "weather" in parts:
+    if "weather" in path_text:
         return "Weather"
 
-    if "person" in parts:
+    if "person" in path_text or "human" in path_text:
         return "Person"
 
-    if "cats_dogs" in parts:
+    if "cats_dogs" in path_text or "cats" in path_text or "dogs" in path_text:
         return "Cats and Dogs"
 
     return "Other"
 
 
 def get_file_date(path):
-
     return datetime.fromtimestamp(
         path.stat().st_mtime
     ).date()
 
 
-def run_detection(image, confidence, run_weather=True):
+# --------------------------------------------------
+# DETECTION FUNCTION
+# --------------------------------------------------
 
-    bgr = cv2.cvtColor(
-        np.array(image.convert("RGB")),
-        cv2.COLOR_RGB2BGR
-    )
+def display_results(image):
+    if not models_loaded:
+        st.error("AI models are not available. Check model files and dependencies.")
+        return
 
-    annotated, detections = detector.detect(
-        bgr,
-        confidence
-    )
+    image_array = np.array(image.convert("RGB"))
+    bgr_image = cv2.cvtColor(image_array, cv2.COLOR_RGB2BGR)
 
-    label = None
-    score = 0.0
-
-    if run_weather and weather.is_ready:
-
-        label, score = weather.predict(image)
-
-    return annotated, detections, label, score
-
-
-def display_results(image, confidence, run_weather=True):
+    st.subheader("🔍 Object Detection")
 
     try:
+        annotated, detections = detector.detect(
+            bgr_image,
+            conf=0.25
+        )
 
-        with st.spinner("AI is analysing the image..."):
-
-            annotated, detections, label, score = run_detection(
-                image,
-                confidence,
-                run_weather
-            )
-
-        st.subheader("🎯 Detection Output")
+        result_rgb = cv2.cvtColor(
+            annotated,
+            cv2.COLOR_BGR2RGB
+        )
 
         st.image(
-            cv2.cvtColor(
-                annotated,
-                cv2.COLOR_BGR2RGB
-            ),
+            result_rgb,
+            caption="YOLOv8n Detection Result",
             use_container_width=True
         )
 
-        st.subheader("🐾 Detected Objects")
+        st.subheader("🐾 Detection Details")
 
         if detections:
+            st.success(f"{len(detections)} object(s) detected.")
 
             st.dataframe(
-                detections,
+                pd.DataFrame(detections),
                 use_container_width=True
             )
-
         else:
-
-            st.info("No target objects detected.")
-
-        st.subheader("🌤️ Weather Classification")
-
-        if not run_weather:
-
-            st.info("Weather classification was not selected.")
-
-        elif not weather.is_ready:
-
-            st.warning("Weather model is not ready.")
-
-        elif label is not None:
-
-            st.success(
-                f"{label.title()} — {score:.2f}% confidence"
-            )
-
-        else:
-
-            st.warning("Weather prediction unavailable.")
-
-        save_result(
-            detections,
-            label or "Not classified",
-            score
-        )
-
-        st.success("Result saved successfully!")
+            st.info("No supported person or pet objects detected.")
 
     except Exception as e:
+        st.error(f"Object detection failed: {e}")
+        detections = []
 
-        st.error(f"Detection error: {e}")
+    st.subheader("🌦️ Weather Detection")
+
+    weather_label = "Unavailable"
+    weather_score = 0.0
+
+    if weather is not None and weather.is_ready:
+        try:
+            weather_label, weather_score = weather.predict(image)
+
+            st.success(
+                f"Weather: {weather_label} | Confidence: {weather_score:.2f}%"
+            )
+
+        except Exception as e:
+            st.error(f"Weather prediction failed: {e}")
+    else:
+        st.warning("Weather model is not ready.")
+
+    try:
+        save_result(
+            detections,
+            weather_label,
+            weather_score
+        )
+    except Exception as e:
+        st.warning(f"Could not save detection history: {e}")
 
 
-# ==================================================
-# 8. DASHBOARD
-# ==================================================
+# --------------------------------------------------
+# MAIN HEADER
+# --------------------------------------------------
+
+st.markdown(
+    """
+    <div class="welcome-card">
+        <h1>📷 EDGE AI CAMERA FOR REAL-TIME PERSON AND PET DETECTION</h1>
+        <p>Using Raspberry Pi with Weather Detection</p>
+        <p>Intelligent real-time visual monitoring system</p>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
+
+# --------------------------------------------------
+# DASHBOARD
+# --------------------------------------------------
 
 if page == "Dashboard":
 
-    st.markdown("""
-    <div class="welcome-card">
-        <h1>Welcome to Edge AI Camera 👋</h1>
-        <p>
-            Real-time person and pet detection with
-            intelligent weather classification.
-        </p>
-        <p>
-            Designed for Raspberry Pi-based visual monitoring.
-            Upload images, capture camera snapshots,
-            explore datasets and search media by date.
-        </p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    files = get_media_files()
-
-    images = [
-        f for f in files
-        if f.suffix.lower() in IMAGE_EXTENSIONS
-    ]
-
-    videos = [
-        f for f in files
-        if f.suffix.lower() in VIDEO_EXTENSIONS
-    ]
-
     st.markdown(
-        '<div class="section-heading">📊 Dataset Overview</div>',
+        '<div class="section-title">📊 Project Dashboard</div>',
         unsafe_allow_html=True
     )
 
-    c1, c2, c3 = st.columns(3)
+    images, videos = get_media_files()
 
-    with c1:
+    total_images = len(images)
+    total_videos = len(videos)
+    total_files = total_images + total_videos
 
-        st.markdown(f"""
-        <div class="metric-card"
-        style="background:#dbeafe;">
-            <h3 style="color:#1d4ed8;">🖼️ Images</h3>
-            <h1 style="color:#1e40af;">{len(images):,}</h1>
-            <p style="color:#1e40af;">Available image files</p>
-        </div>
-        """, unsafe_allow_html=True)
+    col1, col2, col3 = st.columns(3)
 
-    with c2:
+    with col1:
+        st.metric("Total Images", f"{total_images:,}")
 
-        st.markdown(f"""
-        <div class="metric-card"
-        style="background:#fce7f3;">
-            <h3 style="color:#be185d;">🎬 Videos</h3>
-            <h1 style="color:#9d174d;">{len(videos):,}</h1>
-            <p style="color:#9d174d;">Available video files</p>
-        </div>
-        """, unsafe_allow_html=True)
+    with col2:
+        st.metric("Total Videos", f"{total_videos:,}")
 
-    with c3:
-
-        st.markdown(f"""
-        <div class="metric-card"
-        style="background:#dcfce7;">
-            <h3 style="color:#15803d;">📁 Total Media</h3>
-            <h1 style="color:#166534;">{len(files):,}</h1>
-            <p style="color:#166534;">Dataset files</p>
-        </div>
-        """, unsafe_allow_html=True)
-
-    st.divider()
+    with col3:
+        st.metric("Total Media Files", f"{total_files:,}")
 
     st.markdown(
-        '<div class="section-heading">✨ System Features</div>',
+        '<div class="section-title">🤖 AI System Overview</div>',
         unsafe_allow_html=True
     )
 
-    left, right = st.columns(2)
+    col1, col2 = st.columns(2)
 
-    with left:
-
-        st.markdown("""
-        <div class="feature-card">
-            <h3>🎯 Person and Pet Detection</h3>
-            <p>
-                Detects people, cats and dogs from
-                uploaded images and camera snapshots.
-            </p>
-        </div>
-
-        <div class="feature-card">
-            <h3>📸 Camera Monitoring</h3>
-            <p>
-                Captures images using a connected camera
-                for AI-based analysis.
-            </p>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with right:
-
-        st.markdown("""
-        <div class="feature-card">
-            <h3>🌦️ Weather Recognition</h3>
-            <p>
-                Recognises Cloudy, Rain, Shine and Sunrise.
-            </p>
-        </div>
-
-        <div class="feature-card">
-            <h3>📅 Date-Based Media Search</h3>
-            <p>
-                Finds images and videos using
-                their file modification dates.
-            </p>
-        </div>
-        """, unsafe_allow_html=True)
-
-    st.divider()
-
-    st.markdown(
-        '<div class="section-heading">📂 Dataset Distribution</div>',
-        unsafe_allow_html=True
-    )
-
-    categories = [
-        "Cats and Dogs",
-        "Person",
-        "Weather",
-        "Other"
-    ]
-
-    category_counts = {
-        category: sum(
-            1 for f in images
-            if get_category(f) == category
+    with col1:
+        st.markdown(
+            """
+            <div class="feature-card">
+                <h3>🐕 Object Detection</h3>
+                <p>YOLOv8n model for real-time person,
+                cat and dog detection.</p>
+            </div>
+            """,
+            unsafe_allow_html=True
         )
-        for category in categories
-    }
 
-    st.bar_chart(category_counts)
+    with col2:
+        st.markdown(
+            """
+            <div class="feature-card">
+                <h3>🌦️ Weather Detection</h3>
+                <p>MobileNetV2 model for Cloudy, Rain,
+                Shine and Sunrise classification.</p>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
-    st.divider()
+    col1, col2 = st.columns(2)
 
-    st.markdown("""
-    <div class="welcome-card" style="text-align:center;">
-        <h2>🚀 Intelligent Visual Monitoring</h2>
-        <p>Detect • Analyse • Classify • Explore</p>
-        <p>Smart technology for visual understanding.</p>
-    </div>
-    """, unsafe_allow_html=True)
+    with col1:
+        st.markdown(
+            """
+            <div class="feature-card">
+                <h3>📷 Camera Monitoring</h3>
+                <p>Capture images and analyse visual
+                information using AI.</p>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+    with col2:
+        st.markdown(
+            """
+            <div class="feature-card">
+                <h3>📁 Media Management</h3>
+                <p>Explore images and videos and
+                search media by date.</p>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+    st.markdown(
+        '<div class="section-title">⚙️ System Status</div>',
+        unsafe_allow_html=True
+    )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        if models_loaded:
+            st.success("YOLOv8n model loaded")
+        else:
+            st.error("Object detection model unavailable")
+
+    with col2:
+        if weather is not None and weather.is_ready:
+            st.success("MobileNetV2 weather model ready")
+        else:
+            st.warning("Weather model unavailable")
 
 
-# ==================================================
-# 9. IMAGE DETECTION
-# ==================================================
+# --------------------------------------------------
+# IMAGE DETECTION
+# --------------------------------------------------
 
 elif page == "Image Detection":
 
     st.header("🖼️ Image Detection")
 
-    uploaded = st.file_uploader(
+    uploaded_file = st.file_uploader(
         "Upload an image",
-        type=["jpg", "jpeg", "png", "bmp", "webp"]
+        type=["jpg", "jpeg", "png", "webp"]
     )
 
-    if uploaded:
-
-        image = Image.open(uploaded).convert("RGB")
+    if uploaded_file is not None:
+        image = Image.open(uploaded_file).convert("RGB")
 
         st.image(
             image,
@@ -588,45 +456,22 @@ elif page == "Image Detection":
             use_container_width=True
         )
 
-        confidence = st.slider(
-            "Detection Confidence",
-            0.10, 0.90, 0.35, 0.05
-        )
-
-        run_weather = st.checkbox(
-            "Enable Weather Classification",
-            value=True
-        )
-
-        if st.button(
-            "🚀 Run AI Detection",
-            type="primary"
-        ):
-
-            display_results(
-                image,
-                confidence,
-                run_weather
-            )
+        if st.button("🔍 Detect Person, Pet and Weather", type="primary"):
+            display_results(image)
 
 
-# ==================================================
-# 10. CAMERA CAPTURE
-# ==================================================
+# --------------------------------------------------
+# CAMERA CAPTURE
+# --------------------------------------------------
 
 elif page == "Camera Capture":
 
-    st.header("📸 Camera Capture")
+    st.header("📷 Camera Capture")
 
-    st.write(
-        "Capture an image using your connected camera."
-    )
+    camera_image = st.camera_input("Take a picture")
 
-    camera_file = st.camera_input("Take a snapshot")
-
-    if camera_file:
-
-        image = Image.open(camera_file).convert("RGB")
+    if camera_image is not None:
+        image = Image.open(camera_image).convert("RGB")
 
         st.image(
             image,
@@ -634,273 +479,184 @@ elif page == "Camera Capture":
             use_container_width=True
         )
 
-        confidence = st.slider(
-            "Detection Confidence",
-            0.10, 0.90, 0.35, 0.05,
-            key="camera_confidence"
-        )
-
-        run_weather = st.checkbox(
-            "Enable Weather Classification",
-            value=True,
-            key="camera_weather"
-        )
-
-        if st.button(
-            "Analyse Camera Image",
-            type="primary"
-        ):
-
-            display_results(
-                image,
-                confidence,
-                run_weather
-            )
+        if st.button("🔍 Analyse Captured Image", type="primary"):
+            display_results(image)
 
 
-# ==================================================
-# 11. DATASET EXPLORER
-# ==================================================
+# --------------------------------------------------
+# DATASET EXPLORER
+# --------------------------------------------------
 
 elif page == "Dataset Explorer":
 
-    st.header("📂 Dataset Explorer")
+    st.header("📁 Dataset Explorer")
 
-    files = get_media_files()
+    images, videos = get_media_files()
 
-    categories = [
-        "All",
-        "Cats and Dogs",
-        "Person",
-        "Weather",
-        "Other"
-    ]
+    st.write(f"Available images: **{len(images)}**")
+    st.write(f"Available videos: **{len(videos)}**")
 
-    selected = st.selectbox(
-        "Select Dataset Category",
-        categories
+    media_type = st.radio(
+        "Select media type",
+        ["Images", "Videos"],
+        horizontal=True
     )
 
-    if selected == "All":
+    if media_type == "Images":
 
-        filtered = files
+        if not images:
+            st.warning("No dataset images found.")
+        else:
+            image_options = [
+                str(path.relative_to(DATASET_DIR))
+                for path in images
+            ]
 
-    else:
-
-        filtered = [
-            f for f in files
-            if get_category(f) == selected
-        ]
-
-    st.write(f"Available files: {len(filtered)}")
-
-    if filtered:
-
-        selected_file = st.selectbox(
-            "Choose an image or video",
-            filtered,
-            format_func=lambda x: str(
-                x.relative_to(DATASET_DIR)
+            selected = st.selectbox(
+                "Choose an image",
+                image_options
             )
-        )
 
-        if selected_file.suffix.lower() in IMAGE_EXTENSIONS:
+            selected_path = DATASET_DIR / selected
 
-            image = Image.open(
-                selected_file
-            ).convert("RGB")
+            image = Image.open(selected_path).convert("RGB")
 
             st.image(
                 image,
-                caption=selected_file.name,
+                caption=selected,
                 use_container_width=True
             )
 
-            confidence = st.slider(
-                "Detection Confidence",
-                0.10, 0.90, 0.35, 0.05,
-                key="explorer_confidence"
-            )
+            st.write(f"Category: **{get_category(selected_path)}**")
+            st.write(f"File date: **{get_file_date(selected_path)}**")
 
-            is_weather = (
-                get_category(selected_file) == "Weather"
-            )
-
-            run_weather = st.checkbox(
-                "Run Weather Classification",
-                value=is_weather,
-                key="explorer_weather"
-            )
-
-            if not is_weather and run_weather:
-
-                st.warning(
-                    "Weather predictions on person or pet images "
-                    "may not be meaningful."
-                )
-
-            if st.button(
-                "Run Dataset Detection",
-                type="primary"
-            ):
-
-                display_results(
-                    image,
-                    confidence,
-                    run_weather
-                )
-
-        else:
-
-            st.video(str(selected_file))
-
-            st.info(
-                "Video playback is available. "
-                "Frame-by-frame AI detection is not implemented yet."
-            )
+            if st.button("Analyse Selected Image"):
+                display_results(image)
 
     else:
 
-        st.warning("No media files found.")
+        if not videos:
+            st.warning("No dataset videos found.")
+        else:
+            video_options = [
+                str(path.relative_to(DATASET_DIR))
+                for path in videos
+            ]
+
+            selected_video = st.selectbox(
+                "Choose a video",
+                video_options
+            )
+
+            video_path = DATASET_DIR / selected_video
+
+            st.video(str(video_path))
+
+            st.write(f"Category: **{get_category(video_path)}**")
+            st.write(f"File date: **{get_file_date(video_path)}**")
 
 
-# ==================================================
-# 12. SEARCH BY DATE
-# ==================================================
+# --------------------------------------------------
+# SEARCH BY DATE
+# --------------------------------------------------
 
 elif page == "Search by Date":
 
-    st.header("📅 Search Images and Videos by Date")
+    st.header("📅 Search Media by Date")
 
-    st.write(
-        "Choose a date to find matching media "
-        "inside your datasets folder."
-    )
-
-    st.info(
-        "Search currently uses the file's last-modified date. "
-        "This may differ from the original camera capture date."
-    )
+    images, videos = get_media_files()
+    all_media = images + videos
 
     selected_date = st.date_input(
-        "Select Date",
-        value=date.today(),
-        max_value=date.today()
+        "Select a date",
+        value=date.today()
     )
 
-    if st.button(
-        "🔍 Search Media",
-        type="primary"
-    ):
+    matching_files = []
 
-        all_files = get_media_files()
+    for path in all_media:
+        try:
+            if get_file_date(path) == selected_date:
+                matching_files.append(path)
+        except OSError:
+            continue
 
-        matching_files = []
+    st.write(f"Results found: **{len(matching_files)}**")
 
-        for file in all_files:
+    if matching_files:
 
-            try:
+        for path in matching_files:
 
-                if get_file_date(file) == selected_date:
+            relative_path = path.relative_to(DATASET_DIR)
 
-                    matching_files.append(file)
+            with st.expander(str(relative_path)):
 
-            except OSError:
-
-                continue
-
-        st.divider()
-
-        if matching_files:
-
-            st.success(
-                f"Found {len(matching_files)} matching file(s)."
-            )
-
-            for index, file in enumerate(matching_files):
-
-                st.markdown(f"### 📁 {file.name}")
-
-                st.caption(
-                    f"Category: {get_category(file)} | "
-                    f"Modified date: {get_file_date(file)}"
-                )
-
-                if file.suffix.lower() in IMAGE_EXTENSIONS:
-
-                    image = Image.open(file).convert("RGB")
-
-                    st.image(
-                        image,
-                        caption=file.name,
-                        use_container_width=True
-                    )
+                if path.suffix.lower() in IMAGE_EXTENSIONS:
+                    image = Image.open(path).convert("RGB")
+                    st.image(image, use_container_width=True)
 
                     if st.button(
-                        "Run AI Detection",
-                        key=f"date_detect_{index}"
+                        "Analyse this image",
+                        key=f"date_{path}"
                     ):
+                        display_results(image)
 
-                        display_results(
-                            image,
-                            0.35,
-                            get_category(file) == "Weather"
-                        )
+                elif path.suffix.lower() in VIDEO_EXTENSIONS:
+                    st.video(str(path))
 
-                elif file.suffix.lower() in VIDEO_EXTENSIONS:
+    else:
+        st.info("No media files found for the selected date.")
 
-                    st.video(str(file))
-
-                st.divider()
-
-        else:
-
-            st.warning(
-                "No images or videos found for this date. "
-                "Try another date."
-            )
+    st.caption(
+        "Note: Date search uses the file's last modified date, "
+        "not necessarily its original camera capture date."
+    )
 
 
-# ==================================================
-# 13. DETECTION HISTORY
-# ==================================================
+# --------------------------------------------------
+# HISTORY
+# --------------------------------------------------
 
 elif page == "History":
 
     st.header("📜 Detection History")
 
     try:
+        history = get_history()
 
-        rows = get_history()
+        if history is None or len(history) == 0:
+            st.info("No detection history available yet.")
 
-        if rows:
-
-            history = []
-
-            for r in rows:
-
-                history.append({
-                    "ID": r[0],
-                    "Time": r[1],
-                    "Detections": r[2],
-                    "Weather": r[3],
-                    "Confidence": r[4]
-                })
-
+        elif isinstance(history, pd.DataFrame):
             st.dataframe(
                 history,
-                use_container_width=True
-            )
-
-            st.metric(
-                "Total Detection Records",
-                len(rows)
+                use_container_width=True,
+                hide_index=True
             )
 
         else:
-
-            st.info("No detection records available yet.")
+            st.dataframe(
+                pd.DataFrame(history),
+                use_container_width=True,
+                hide_index=True
+            )
 
     except Exception as e:
+        st.error(f"Unable to load history: {e}")
 
-        st.error(f"History error: {e}")
+
+# --------------------------------------------------
+# FOOTER
+# --------------------------------------------------
+
+st.divider()
+
+st.markdown(
+    """
+    <div style="text-align:center; padding:12px;">
+        <p>📷 Edge AI Camera | Person, Pet and Weather Detection</p>
+        <p>Intelligent Visual Monitoring System</p>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
