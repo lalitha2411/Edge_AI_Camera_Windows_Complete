@@ -1,0 +1,1 @@
+YOLOv8n weights are downloaded automatically on first run. Train weather_cnn.pth using training/train_weather.py after adding labelled images.
