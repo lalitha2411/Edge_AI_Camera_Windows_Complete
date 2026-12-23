@@ -3,6 +3,7 @@ import streamlit as st
 import cv2
 import numpy as np
 import pandas as pd
+
 from pathlib import Path
 from datetime import date, datetime
 from PIL import Image
@@ -12,9 +13,9 @@ from modules.weather_classifier import WeatherClassifier
 from modules.database import save_result, get_history
 
 
-# --------------------------------------------------
-# PAGE CONFIGURATION
-# --------------------------------------------------
+# ==================================================
+# 1. PAGE CONFIGURATION
+# ==================================================
 
 st.set_page_config(
     page_title="Edge AI Camera",
@@ -25,13 +26,18 @@ st.set_page_config(
 BASE_DIR = Path(__file__).resolve().parent
 DATASET_DIR = BASE_DIR / "datasets"
 
-IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
-VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv"}
+IMAGE_EXTENSIONS = {
+    ".jpg", ".jpeg", ".png", ".bmp", ".webp"
+}
+
+VIDEO_EXTENSIONS = {
+    ".mp4", ".avi", ".mov", ".mkv"
+}
 
 
-# --------------------------------------------------
-# THEME SETTINGS
-# --------------------------------------------------
+# ==================================================
+# 2. THEME SETTINGS
+# ==================================================
 
 if "theme" not in st.session_state:
     st.session_state.theme = "Light Mode"
@@ -50,81 +56,61 @@ with st.sidebar:
 
 if theme == "Light Mode":
 
-    background = """
-        linear-gradient(135deg, #dceaff 0%, #fce4ec 50%, #d9f5ed 100%)
-    """
+    background = "linear-gradient(135deg, #dceaff, #fce4ec, #d9f5ed)"
     card_background = "linear-gradient(135deg, #ffffff, #e0ecff)"
     text_color = "#172554"
     heading_color = "#123b78"
     border_color = "#789bd2"
     sidebar_background = "#dce8f8"
-    muted_color = "#334b70"
     accent_color = "#2457c5"
 
 else:
 
-    background = """
-        linear-gradient(135deg, #080f20 0%, #111d35 55%, #182641 100%)
-    """
+    background = "linear-gradient(135deg, #080f20, #111d35, #182641)"
     card_background = "linear-gradient(135deg, #1b2b47, #263b5c)"
     text_color = "#f1f5ff"
     heading_color = "#a9d3ff"
     border_color = "#526f9b"
     sidebar_background = "#111d35"
-    muted_color = "#d2def2"
-    accent_color = "#76b7ff"
+    accent_color = "#2879d0"
 
 
-# --------------------------------------------------
-# CUSTOM CSS
-# --------------------------------------------------
+# ==================================================
+# 3. CUSTOM CSS
+# ==================================================
 
 st.markdown(
     f"""
     <style>
 
-    /* Main background */
     .stApp {{
         background: {background};
-        color: {text_color} !important;
+        color: {text_color};
     }}
 
-    /* Main content text */
-    .stApp p,
-    .stApp label,
-    .stApp li,
-    .stApp span,
-    .stApp div {{
-        color: inherit;
-    }}
-
-    /* Headings */
-    .stApp h1,
-    .stApp h2,
-    .stApp h3,
-    .stApp h4 {{
+    .stApp h1, .stApp h2, .stApp h3, .stApp h4 {{
         color: {heading_color} !important;
         font-weight: 750 !important;
     }}
 
-    /* Normal text */
-    .stMarkdown,
-    .stMarkdown p,
-    .stMarkdown li {{
+    .stApp p, .stApp li {{
         color: {text_color} !important;
     }}
 
-    /* Sidebar */
     [data-testid="stSidebar"] {{
         background: {sidebar_background};
         border-right: 1px solid {border_color};
     }}
 
-    [data-testid="stSidebar"] * {{
+    [data-testid="stSidebar"] p,
+    [data-testid="stSidebar"] label,
+    [data-testid="stSidebar"] span,
+    [data-testid="stSidebar"] h1,
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3 {{
         color: {text_color} !important;
     }}
 
-    /* Hero section */
     .hero-card {{
         background: {card_background};
         border: 2px solid {border_color};
@@ -149,7 +135,6 @@ st.markdown(
         line-height: 1.7;
     }}
 
-    /* Feature cards */
     .feature-card {{
         background: {card_background};
         border: 2px solid {border_color};
@@ -171,7 +156,6 @@ st.markdown(
         line-height: 1.6;
     }}
 
-    /* Model status cards */
     .status-card {{
         background: {card_background};
         border: 2px solid {border_color};
@@ -180,37 +164,10 @@ st.markdown(
         margin-bottom: 12px;
     }}
 
-    .status-card h3 {{
-        color: {heading_color} !important;
-    }}
-
-    .status-card p {{
+    .status-card h3, .status-card p {{
         color: {text_color} !important;
     }}
 
-    /* Metrics and data cards */
-    [data-testid="stMetric"] {{
-        background: {card_background};
-        border: 1px solid {border_color};
-        border-radius: 14px;
-        padding: 15px;
-    }}
-
-    [data-testid="stMetric"] label,
-    [data-testid="stMetricValue"],
-    [data-testid="stMetricDelta"] {{
-        color: {text_color} !important;
-    }}
-
-    /* Input fields */
-    .stTextInput input,
-    .stDateInput input,
-    .stSelectbox div[data-baseweb="select"],
-    .stMultiSelect div[data-baseweb="select"] {{
-        color: {text_color} !important;
-    }}
-
-    /* Buttons */
     .stButton button {{
         background: {accent_color};
         color: #ffffff !important;
@@ -223,10 +180,8 @@ st.markdown(
     .stButton button:hover {{
         background: #173d82;
         color: #ffffff !important;
-        border: 1px solid {border_color};
     }}
 
-    /* Expanders */
     [data-testid="stExpander"] {{
         background: {card_background};
         border: 1px solid {border_color};
@@ -238,24 +193,6 @@ st.markdown(
         color: {text_color} !important;
     }}
 
-    /* Dataframes */
-    [data-testid="stDataFrame"] {{
-        border: 1px solid {border_color};
-        border-radius: 10px;
-    }}
-
-    /* Captions */
-    .stCaption,
-    [data-testid="stCaptionContainer"] {{
-        color: {muted_color} !important;
-    }}
-
-    /* Radio buttons */
-    [data-testid="stRadio"] label {{
-        color: {text_color} !important;
-    }}
-
-    /* File uploader */
     [data-testid="stFileUploader"] {{
         background: {card_background};
         border: 1px dashed {border_color};
@@ -267,10 +204,18 @@ st.markdown(
         color: {text_color} !important;
     }}
 
-    /* Footer */
+    [data-testid="stDataFrame"] {{
+        border: 1px solid {border_color};
+        border-radius: 10px;
+    }}
+
+    [data-testid="stRadio"] label {{
+        color: {text_color} !important;
+    }}
+
     .footer {{
         text-align: center;
-        color: {muted_color};
+        color: {text_color};
         padding: 20px;
         font-size: 14px;
     }}
@@ -281,9 +226,9 @@ st.markdown(
 )
 
 
-# --------------------------------------------------
-# LOAD AI MODELS
-# --------------------------------------------------
+# ==================================================
+# 4. LOAD AI MODELS
+# ==================================================
 
 @st.cache_resource
 def load_models():
@@ -304,9 +249,9 @@ except Exception as e:
     model_error = str(e)
 
 
-# --------------------------------------------------
-# HELPER FUNCTIONS
-# --------------------------------------------------
+# ==================================================
+# 5. HELPER FUNCTIONS
+# ==================================================
 
 def get_media_files():
 
@@ -346,13 +291,19 @@ def get_category(file_path):
 
 def get_file_date(file_path):
 
-    timestamp = file_path.stat().st_mtime
-    return datetime.fromtimestamp(timestamp).date()
+    return datetime.fromtimestamp(
+        file_path.stat().st_mtime
+    ).date()
 
+
+# ==================================================
+# 6. DETECTION FUNCTION
+# ==================================================
 
 def display_results(pil_image):
 
     if not models_loaded:
+
         st.error("AI models could not be loaded.")
 
         if model_error:
@@ -360,8 +311,14 @@ def display_results(pil_image):
 
         return
 
-    image_rgb = np.array(pil_image.convert("RGB"))
-    image_bgr = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)
+    image_rgb = np.array(
+        pil_image.convert("RGB")
+    )
+
+    image_bgr = cv2.cvtColor(
+        image_rgb,
+        cv2.COLOR_RGB2BGR
+    )
 
     st.markdown("### 🔍 Object Detection")
 
@@ -381,11 +338,17 @@ def display_results(pil_image):
 
         with col1:
             st.markdown("**Original Image**")
-            st.image(pil_image, use_container_width=True)
+            st.image(
+                pil_image,
+                use_container_width=True
+            )
 
         with col2:
             st.markdown("**Detection Output**")
-            st.image(annotated_rgb, use_container_width=True)
+            st.image(
+                annotated_rgb,
+                use_container_width=True
+            )
 
         st.markdown("### 🐶 Detection Results")
 
@@ -397,7 +360,9 @@ def display_results(pil_image):
             )
 
         else:
-            st.info("No person or pet detected in this image.")
+            st.info(
+                "No person or pet detected in this image."
+            )
 
         st.markdown("### 🌦️ Weather Detection")
 
@@ -418,10 +383,14 @@ def display_results(pil_image):
                 )
 
             except Exception as e:
-                st.warning(f"Weather prediction failed: {e}")
+                st.warning(
+                    f"Weather prediction failed: {e}"
+                )
 
         else:
-            st.warning("Weather model is not available.")
+            st.warning(
+                "Weather model is not available."
+            )
 
         try:
 
@@ -431,18 +400,24 @@ def display_results(pil_image):
                 weather_score
             )
 
-            st.success("Detection result saved successfully.")
+            st.success(
+                "Detection result saved successfully."
+            )
 
         except Exception as e:
-            st.warning(f"Could not save detection history: {e}")
+            st.warning(
+                f"Could not save detection history: {e}"
+            )
 
     except Exception as e:
-        st.error(f"Detection failed: {e}")
+        st.error(
+            f"Detection failed: {e}"
+        )
 
 
-# --------------------------------------------------
-# SIDEBAR NAVIGATION
-# --------------------------------------------------
+# ==================================================
+# 7. SIDEBAR NAVIGATION
+# ==================================================
 
 with st.sidebar:
 
@@ -462,12 +437,14 @@ with st.sidebar:
     )
 
     st.markdown("---")
-    st.caption("Intelligent Visual Monitoring System")
+    st.caption(
+        "Intelligent Visual Monitoring System"
+    )
 
 
-# --------------------------------------------------
-# HOME PAGE
-# --------------------------------------------------
+# ==================================================
+# 8. HOME PAGE
+# ==================================================
 
 if page == "Home":
 
@@ -476,9 +453,7 @@ if page == "Home":
         <div class="hero-card">
             <h1>📷 Edge AI Camera</h1>
             <h3>Real-Time Person and Pet Detection</h3>
-            <p>
-                Using Raspberry Pi with Weather Detection
-            </p>
+            <p>Using Raspberry Pi with Weather Detection</p>
             <p>
                 An intelligent visual monitoring system that combines
                 YOLOv8n object detection and MobileNetV2 weather
@@ -494,6 +469,7 @@ if page == "Home":
     col1, col2 = st.columns(2)
 
     with col1:
+
         st.markdown(
             """
             <div class="feature-card">
@@ -508,6 +484,7 @@ if page == "Home":
         )
 
     with col2:
+
         st.markdown(
             """
             <div class="feature-card">
@@ -524,6 +501,7 @@ if page == "Home":
     col3, col4 = st.columns(2)
 
     with col3:
+
         st.markdown(
             """
             <div class="feature-card">
@@ -538,6 +516,7 @@ if page == "Home":
         )
 
     with col4:
+
         st.markdown(
             """
             <div class="feature-card">
@@ -601,9 +580,9 @@ if page == "Home":
     )
 
 
-# --------------------------------------------------
-# IMAGE DETECTION
-# --------------------------------------------------
+# ==================================================
+# 9. IMAGE DETECTION
+# ==================================================
 
 elif page == "Image Detection":
 
@@ -615,7 +594,8 @@ elif page == "Image Detection":
 
     uploaded_file = st.file_uploader(
         "Choose an image",
-        type=["jpg", "jpeg", "png"]
+        type=["jpg", "jpeg", "png"],
+        key="image_detection_upload"
     )
 
     if uploaded_file is not None:
@@ -629,13 +609,16 @@ elif page == "Image Detection":
             use_container_width=True
         )
 
-        if st.button("🚀 Start Detection"):
+        if st.button(
+            "🚀 Start Detection",
+            key="start_image_detection"
+        ):
             display_results(image)
 
 
-# --------------------------------------------------
-# CAMERA CAPTURE
-# --------------------------------------------------
+# ==================================================
+# 10. CAMERA CAPTURE
+# ==================================================
 
 elif page == "Camera Capture":
 
@@ -645,11 +628,15 @@ elif page == "Camera Capture":
         "Capture an image using your device camera."
     )
 
-    camera_image = st.camera_input("Take a picture")
+    camera_image = st.camera_input(
+        "Take a picture"
+    )
 
     if camera_image is not None:
 
-        image = Image.open(camera_image).convert("RGB")
+        image = Image.open(
+            camera_image
+        ).convert("RGB")
 
         st.markdown("### Captured Image")
 
@@ -658,38 +645,117 @@ elif page == "Camera Capture":
             use_container_width=True
         )
 
-        if st.button("🔍 Detect Objects"):
+        if st.button(
+            "🔍 Detect Objects",
+            key="camera_detection"
+        ):
             display_results(image)
 
 
-# --------------------------------------------------
-# DATASET EXPLORER
-# --------------------------------------------------
+# ==================================================
+# 11. DATASET EXPLORER
+# ==================================================
 
 elif page == "Dataset Explorer":
 
     st.title("📂 Dataset Explorer")
 
     st.write(
-        "Explore images and videos available in the datasets folder."
+        "Upload and explore your dataset images and videos."
     )
 
-    images, videos = get_media_files()
+    st.markdown("### 📤 Upload Dataset")
 
-    if not DATASET_DIR.exists():
+    uploaded_files = st.file_uploader(
+        "Choose images or videos",
+        type=[
+            "jpg", "jpeg", "png", "bmp", "webp",
+            "mp4", "avi", "mov", "mkv"
+        ],
+        accept_multiple_files=True,
+        key="dataset_upload"
+    )
 
-        st.warning(
-            "The datasets folder is not available."
+    if uploaded_files:
+
+        st.success(
+            f"{len(uploaded_files)} file(s) uploaded successfully!"
         )
-
-    else:
 
         media_type = st.selectbox(
             "Select Media Type",
-            ["Images", "Videos"]
+            ["All Files", "Images", "Videos"]
         )
 
-        if media_type == "Images":
+        for index, file in enumerate(uploaded_files):
+
+            extension = Path(file.name).suffix.lower()
+
+            if extension in IMAGE_EXTENSIONS:
+
+                if media_type in ["All Files", "Images"]:
+
+                    with st.expander(
+                        f"🖼️ {file.name}"
+                    ):
+
+                        try:
+
+                            image = Image.open(
+                                file
+                            ).convert("RGB")
+
+                            st.image(
+                                image,
+                                use_container_width=True
+                            )
+
+                            if st.button(
+                                "🔍 Detect Objects",
+                                key=f"dataset_detect_{index}"
+                            ):
+                                display_results(image)
+
+                        except Exception as e:
+
+                            st.error(
+                                f"Unable to open image: {e}"
+                            )
+
+            elif extension in VIDEO_EXTENSIONS:
+
+                if media_type in ["All Files", "Videos"]:
+
+                    with st.expander(
+                        f"🎥 {file.name}"
+                    ):
+
+                        st.video(
+                            file.getvalue()
+                        )
+
+    else:
+
+        st.info(
+            "No files uploaded yet. Upload your dataset images or videos above."
+        )
+
+    # Existing local dataset, if available
+
+    st.markdown("---")
+    st.markdown("### 📁 Local Dataset Files")
+
+    images, videos = get_media_files()
+
+    if DATASET_DIR.exists():
+
+        local_type = st.selectbox(
+            "Select Local Dataset Type",
+            ["Images", "Videos"],
+            key="local_dataset_type"
+        )
+
+        if local_type == "Images":
 
             if images:
 
@@ -723,32 +789,27 @@ elif page == "Dataset Explorer":
 
                         try:
 
-                            image = Image.open(file).convert("RGB")
+                            image = Image.open(
+                                file
+                            ).convert("RGB")
 
                             st.image(
                                 image,
                                 use_container_width=True
                             )
 
-                            st.caption(
-                                f"Category: {get_category(file)}"
-                            )
-
                         except Exception as e:
+
                             st.error(
                                 f"Unable to open image: {e}"
                             )
 
             else:
-                st.info("No dataset images found.")
+                st.info("No local dataset images found.")
 
         else:
 
             if videos:
-
-                st.write(
-                    f"Available videos: {len(videos)}"
-                )
 
                 for file in videos:
 
@@ -756,19 +817,26 @@ elif page == "Dataset Explorer":
                         st.video(str(file))
 
             else:
-                st.info("No dataset videos found.")
+                st.info("No local dataset videos found.")
+
+    else:
+
+        st.info(
+            "The local datasets folder is not available. "
+            "You can still upload and explore files above."
+        )
 
 
-# --------------------------------------------------
-# SEARCH BY DATE
-# --------------------------------------------------
+# ==================================================
+# 12. SEARCH BY DATE
+# ==================================================
 
 elif page == "Search by Date":
 
     st.title("📅 Search Media by Date")
 
     st.write(
-        "Find dataset images and videos using their file modification date."
+        "Find local dataset images and videos using their file modification date."
     )
 
     selected_date = st.date_input(
@@ -777,6 +845,7 @@ elif page == "Search by Date":
     )
 
     images, videos = get_media_files()
+
     all_files = images + videos
 
     matching_files = [
@@ -798,7 +867,9 @@ elif page == "Search by Date":
 
                     try:
 
-                        image = Image.open(file).convert("RGB")
+                        image = Image.open(
+                            file
+                        ).convert("RGB")
 
                         st.image(
                             image,
@@ -806,20 +877,25 @@ elif page == "Search by Date":
                         )
 
                     except Exception as e:
+
                         st.error(
                             f"Unable to open image: {e}"
                         )
 
                 else:
+
                     st.video(str(file))
 
     else:
-        st.info("No media files found for this date.")
+
+        st.info(
+            "No local media files found for this date."
+        )
 
 
-# --------------------------------------------------
-# HISTORY
-# --------------------------------------------------
+# ==================================================
+# 13. DETECTION HISTORY
+# ==================================================
 
 elif page == "History":
 
@@ -860,3 +936,4 @@ elif page == "History":
         st.error(
             f"Unable to load history: {e}"
         )
+
